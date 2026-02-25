@@ -3,7 +3,8 @@
    - 選出中に名前リストを非表示
    - ウィジェット拡大時に結果名前も大きく
    ============================================ */
-function createRandomizerWidget() {
+function createRandomizerWidget(opts) {
+    opts = opts || {};
     const content = document.createElement('div');
     content.style.cssText = 'width:100%;position:relative;overflow:hidden;';
     content.innerHTML = `
@@ -24,9 +25,9 @@ function createRandomizerWidget() {
     </div>
   `;
 
-    const { id, element, body } = WidgetManager.create('randomizer', 'ランダム', '🎲', content, {
+    const { id, element, body } = WidgetManager.create('randomizer', 'ランダム', '🎲', content, Object.assign({
         width: 320, height: 340
-    });
+    }, opts));
 
     const resultEl = body.querySelector('.randomizer-result');
     const namesArea = body.querySelector('.randomizer-names');

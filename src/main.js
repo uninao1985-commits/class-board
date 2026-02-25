@@ -1,6 +1,7 @@
 /* ============================================
-   クラスタイムスクリーン - メインアプリ v3
-   画面切替・全画面モード・画像ペースト
+   クラスタイムスクリーン - メインアプリ v4
+   - 状態保存/復元対応（JSON方式）
+   - ウィジェットの位置・サイズ・設定が永続化
    ============================================ */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -22,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const type = btn.dataset.widget;
             if (widgetFactories[type]) {
                 widgetFactories[type]();
+                schedSave();
                 btn.style.transform = 'translateY(-5px) scale(1.12)';
                 btn.style.boxShadow = '0 10px 28px rgba(124,92,252,0.4)';
                 setTimeout(() => { btn.style.transform = ''; btn.style.boxShadow = ''; }, 300);
@@ -32,6 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- 全クリア ---
     document.getElementById('clearAllBtn').addEventListener('click', () => {
         WidgetManager.clearAll();
+        schedSave();
     });
 
     // --- 全画面モード ---
@@ -61,6 +64,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const reader = new FileReader();
                 reader.onload = (ev) => {
                     createImageWidget(ev.target.result);
+                    schedSave();
                 };
                 reader.readAsDataURL(blob);
                 return;
@@ -111,33 +115,50 @@ document.addEventListener('DOMContentLoaded', () => {
         opt.addEventListener('click', () => {
             const key = opt.dataset.bg;
             applyBg(key);
-            // 現在の画面に紐づけて保存
             screens[currentScreenId].bg = key;
             saveScreens();
         });
     });
 
     // ============================
-    // 画面切替
+    // 🌟 状態保存/復元（JSON方式） 🌟
     // ============================
-    const tabsInner = document.getElementById('screenTabsInner');
-    const addScreenBtn = document.getElementById('addScreenBtn');
-    const renameModal = document.getElementById('renameModal');
-    const renameInput = document.getElementById('renameInput');
-    const renameOkBtn = document.getElementById('renameOkBtn');
-    const renameCancelBtn = document.getElementById('renameCancelBtn');
-    renameModal.querySelector('.modal-overlay').addEventListener('click', () => renameModal.classList.add('hidden'));
+    let saveTimer = null;
+    function schedSave() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveScreens, 300);
+    }
 
-    let screens = {};
-    let currentScreenId = null;
-    let renameTargetId = null;
+    // WidgetManagerの変更時に自動保存
+    WidgetManager.setOnChange(schedSave);
 
-    function generateId() { return 'scr-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4); }
+    // テキストウィジェットの内容変更も保存
+    document.addEventListener('input', (e) => {
+        if (e.target.closest('.text-editor') || e.target.closest('.randomizer-names')) {
+            schedSave();
+        }
+    });
 
     function saveScreens() {
-        // 現在の画面のウィジェットDOM状態を保存
         if (currentScreenId && screens[currentScreenId]) {
-            screens[currentScreenId].html = document.getElementById('canvas').innerHTML;
+            // ウィジェットの状態をJSON形式で保存
+            screens[currentScreenId].widgets = WidgetManager.getState();
+
+            // テキストウィジェットの内容を保存
+            const textContents = {};
+            document.querySelectorAll('.widget[data-type="text"]').forEach((el, idx) => {
+                const editor = el.querySelector('.text-editor');
+                if (editor) textContents[idx] = editor.innerHTML;
+            });
+            screens[currentScreenId].textContents = textContents;
+
+            // ランダマイザーの名前を保存（既にlocalStorageで保存済みだが画面別にも）
+            const randNames = {};
+            document.querySelectorAll('.widget[data-type="randomizer"]').forEach((el, idx) => {
+                const ta = el.querySelector('.randomizer-names');
+                if (ta) randNames[idx] = ta.value;
+            });
+            screens[currentScreenId].randNames = randNames;
         }
         localStorage.setItem('cts-screens', JSON.stringify(screens));
         localStorage.setItem('cts-currentScreen', currentScreenId);
@@ -161,9 +182,75 @@ document.addEventListener('DOMContentLoaded', () => {
     function initDefaultScreen() {
         const id = generateId();
         screens = {};
-        screens[id] = { name: 'メイン', html: '', bg: 'gradient1' };
+        screens[id] = { name: 'メイン', widgets: [], bg: 'gradient1' };
         currentScreenId = id;
     }
+
+    // 🌟 ウィジェットをJSON状態から復元 🌟
+    function restoreWidgets(screenData) {
+        const widgetsList = screenData.widgets || [];
+        widgetsList.forEach((ws, idx) => {
+            const factory = widgetFactories[ws.type];
+            if (!factory) return;
+
+            // ウィジェット作成のオプション
+            const opts = {
+                x: ws.x, y: ws.y,
+                width: ws.width, height: ws.height,
+                bgState: ws.bgState
+            };
+
+            // 画像ウィジェットはスキップ（dataURLがないため復元不可）
+            if (ws.type === 'image') return;
+
+            try {
+                factory(opts);
+            } catch (e) {
+                console.warn('Widget restore failed:', ws.type, e);
+            }
+        });
+
+        // テキスト内容を復元
+        if (screenData.textContents) {
+            setTimeout(() => {
+                document.querySelectorAll('.widget[data-type="text"]').forEach((el, idx) => {
+                    const editor = el.querySelector('.text-editor');
+                    if (editor && screenData.textContents[idx]) {
+                        editor.innerHTML = screenData.textContents[idx];
+                    }
+                });
+            }, 100);
+        }
+
+        // ランダマイザーの名前を復元
+        if (screenData.randNames) {
+            setTimeout(() => {
+                document.querySelectorAll('.widget[data-type="randomizer"]').forEach((el, idx) => {
+                    const ta = el.querySelector('.randomizer-names');
+                    if (ta && screenData.randNames[idx]) {
+                        ta.value = screenData.randNames[idx];
+                    }
+                });
+            }, 100);
+        }
+    }
+
+    // ============================
+    // 画面切替
+    // ============================
+    const tabsInner = document.getElementById('screenTabsInner');
+    const addScreenBtn = document.getElementById('addScreenBtn');
+    const renameModal = document.getElementById('renameModal');
+    const renameInput = document.getElementById('renameInput');
+    const renameOkBtn = document.getElementById('renameOkBtn');
+    const renameCancelBtn = document.getElementById('renameCancelBtn');
+    renameModal.querySelector('.modal-overlay').addEventListener('click', () => renameModal.classList.add('hidden'));
+
+    let screens = {};
+    let currentScreenId = null;
+    let renameTargetId = null;
+
+    function generateId() { return 'scr-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4); }
 
     function renderTabs() {
         tabsInner.innerHTML = '';
@@ -200,29 +287,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function switchScreen(sid) {
         if (sid === currentScreenId) return;
-        // 現在のスクリーンのHTMLを保存
-        screens[currentScreenId].html = document.getElementById('canvas').innerHTML;
-        // ウィジェットのクリーンアップ処理はスキップ（DOMの保存/復元方式）
+        // 現在の画面の状態を保存
+        saveScreens();
         WidgetManager.clearAll();
+        document.getElementById('canvas').innerHTML = '';
 
         currentScreenId = sid;
 
-        // 復元
-        document.getElementById('canvas').innerHTML = screens[sid].html || '';
+        // ウィジェットを復元
+        restoreWidgets(screens[sid] || {});
 
-        // 背景適用
         if (screens[sid].bg) applyBg(screens[sid].bg);
 
-        saveScreens();
+        localStorage.setItem('cts-currentScreen', currentScreenId);
         renderTabs();
     }
 
     function addScreen() {
-        // 現在の画面のHTMLを保存
-        screens[currentScreenId].html = document.getElementById('canvas').innerHTML;
+        saveScreens();
 
         const id = generateId();
-        screens[id] = { name: '画面' + (Object.keys(screens).length + 1), html: '', bg: screens[currentScreenId].bg || 'gradient1' };
+        screens[id] = { name: '画面' + (Object.keys(screens).length + 1), widgets: [], bg: screens[currentScreenId].bg || 'gradient1' };
 
         WidgetManager.clearAll();
         document.getElementById('canvas').innerHTML = '';
@@ -237,7 +322,9 @@ document.addEventListener('DOMContentLoaded', () => {
         delete screens[sid];
         if (currentScreenId === sid) {
             currentScreenId = Object.keys(screens)[0];
-            document.getElementById('canvas').innerHTML = screens[currentScreenId].html || '';
+            WidgetManager.clearAll();
+            document.getElementById('canvas').innerHTML = '';
+            restoreWidgets(screens[currentScreenId] || {});
             if (screens[currentScreenId].bg) applyBg(screens[currentScreenId].bg);
         }
         saveScreens();
@@ -261,10 +348,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
     addScreenBtn.addEventListener('click', addScreen);
 
-    // 初期化
+    // ============================
+    // 🌟 初期化：保存済み状態を復元 🌟
+    // ============================
     loadScreens();
     renderTabs();
-    if (screens[currentScreenId] && screens[currentScreenId].bg) {
-        applyBg(screens[currentScreenId].bg);
+
+    // 現在の画面のウィジェットを復元
+    const currentScreen = screens[currentScreenId];
+    if (currentScreen) {
+        if (currentScreen.bg) applyBg(currentScreen.bg);
+
+        // ウィジェット配列が存在する場合のみ復元
+        if (currentScreen.widgets && currentScreen.widgets.length > 0) {
+            restoreWidgets(currentScreen);
+        }
+        // 旧式のHTMLデータがある場合はスキップ（JSON方式で上書きされる）
     }
+
+    // ページ離脱時にも保存
+    window.addEventListener('beforeunload', () => {
+        saveScreens();
+    });
 });

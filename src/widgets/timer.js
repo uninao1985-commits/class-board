@@ -3,7 +3,8 @@
    - +/− 小さく・枠なし・スタート時に非表示
    - 数字の間隔を広く・視認性UP
    ============================================ */
-function createTimerWidget() {
+function createTimerWidget(opts) {
+  opts = opts || {};
   const content = document.createElement('div');
   content.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;';
   content.innerHTML = `
@@ -37,7 +38,7 @@ function createTimerWidget() {
     </div>
   `;
 
-  const { id, element, body } = WidgetManager.create('timer', 'タイマー', '⏱️', content, { width: 320, height: 220 });
+  const { id, element, body } = WidgetManager.create('timer', 'タイマー', '⏱️', content, Object.assign({ width: 320, height: 220 }, opts));
 
   const m10 = body.querySelector('.timer-m10');
   const m1 = body.querySelector('.timer-m1');

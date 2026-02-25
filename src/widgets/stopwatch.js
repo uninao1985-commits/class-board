@@ -1,7 +1,8 @@
 /* ============================================
    ストップウォッチ v6 - リサイズに応じた確実な文字拡大
    ============================================ */
-function createStopwatchWidget() {
+function createStopwatchWidget(opts) {
+  opts = opts || {};
   const content = document.createElement('div');
   content.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;';
   content.innerHTML = `
@@ -20,7 +21,7 @@ function createStopwatchWidget() {
   `;
 
   // デフォルトサイズを少し大きめに
-  const { id, element, body } = WidgetManager.create('stopwatch', 'SW', '⏲️', content, { width: 340, height: 200 });
+  const { id, element, body } = WidgetManager.create('stopwatch', 'SW', '⏲️', content, Object.assign({ width: 340, height: 200 }, opts));
 
   const mainDisplay = body.querySelector('.stopwatch-main');
   const msDisplay = body.querySelector('.stopwatch-ms');

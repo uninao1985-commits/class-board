@@ -1,7 +1,8 @@
 /* ============================================
    カレンダー v6 - リサイズによるサイズ追従処理追加
    ============================================ */
-function createCalendarWidget() {
+function createCalendarWidget(opts) {
+    opts = opts || {};
     const content = document.createElement('div');
     content.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;padding:4px;';
 
@@ -18,7 +19,7 @@ function createCalendarWidget() {
     </div>
   `;
 
-    const { id, element, body } = WidgetManager.create('calendar', 'カレンダー', '📅', content, { width: 340, height: 320 });
+    const { id, element, body } = WidgetManager.create('calendar', 'カレンダー', '📅', content, Object.assign({ width: 340, height: 320 }, opts));
 
     const title = body.querySelector('.calendar-header-title');
     const grid = body.querySelector('.calendar-grid');

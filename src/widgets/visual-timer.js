@@ -4,7 +4,8 @@
    - りんご: ウィジェット拡大でスケーリング
    - スタート時にモード切替タブを非表示
    ============================================ */
-function createVisualTimerWidget() {
+function createVisualTimerWidget(opts) {
+    opts = opts || {};
     const content = document.createElement('div');
     content.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;';
     content.innerHTML = `
@@ -39,7 +40,7 @@ function createVisualTimerWidget() {
     </div>
   `;
 
-    const { id, element, body } = WidgetManager.create('vtimer', 'ビジュアル', '⏰', content, { width: 340, height: 380 });
+    const { id, element, body } = WidgetManager.create('vtimer', 'ビジュアル', '⏰', content, Object.assign({ width: 340, height: 380 }, opts));
 
     const dialArea = body.querySelector('.dial-area');
     const appleArea = body.querySelector('.apple-area');

@@ -3,7 +3,8 @@
    - Mixkitフリー音源（CC0）のWAVファイルを使用
    - 8種の本格的な効果音
    ============================================ */
-function createSoundWidget() {
+function createSoundWidget(opts) {
+    opts = opts || {};
     const content = document.createElement('div');
     content.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;gap:0;overflow-y:auto;padding:8px;';
 
@@ -32,7 +33,7 @@ function createSoundWidget() {
     </div>
   `;
 
-    const { id, element, body } = WidgetManager.create('sound', 'こうかおん', '🔊', content, { width: 280, height: 340 });
+    const { id, element, body } = WidgetManager.create('sound', 'こうかおん', '🔊', content, Object.assign({ width: 280, height: 340 }, opts));
     element.classList.add('always-active');
 
     // WAVファイルをプリロード

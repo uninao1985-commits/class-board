@@ -4,7 +4,8 @@
    - マーカー（ハイライト）機能追加
    - 太字・下線・色変更
    ============================================ */
-function createTextWidget() {
+function createTextWidget(opts) {
+  opts = opts || {};
   const content = document.createElement('div');
   content.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;';
   content.innerHTML = `
@@ -33,7 +34,7 @@ function createTextWidget() {
     <div class="text-editor" contenteditable="true" style="flex:1;font-size:36px;cursor:text;padding:12px;line-height:1.5;overflow-y:auto;">テキストを入力...</div>
   `;
 
-  const { id, element, body } = WidgetManager.create('text', 'テキスト', '📝', content, { width: 400, height: 240 });
+  const { id, element, body } = WidgetManager.create('text', 'テキスト', '📝', content, Object.assign({ width: 400, height: 240 }, opts));
   element.classList.add('transparent-bg');
 
   const editor = body.querySelector('.text-editor');

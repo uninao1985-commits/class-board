@@ -3,7 +3,8 @@
    知育: 分の数字を外側に配置、パステルを濃く、
    デジタルを「〇じ〇ふん」表示
    ============================================ */
-function createClockWidget() {
+function createClockWidget(opts) {
+  opts = opts || {};
   const content = document.createElement('div');
   content.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;';
   content.innerHTML = `
@@ -18,7 +19,7 @@ function createClockWidget() {
     </div>
   `;
 
-  const { id, element, body } = WidgetManager.create('clock', '時計', '🕐', content, { width: 320, height: 340 });
+  const { id, element, body } = WidgetManager.create('clock', '時計', '🕐', content, Object.assign({ width: 320, height: 340 }, opts));
   element.classList.add('white-bg');
 
   const analogContainer = body.querySelector('.analog-clock-container');

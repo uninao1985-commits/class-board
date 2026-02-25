@@ -1,7 +1,8 @@
 /* ============================================
    画像ウィジェット v4 - リサイズ追従
    ============================================ */
-function createImageWidget(dataUrl) {
+function createImageWidget(dataUrl, opts) {
+    opts = opts || {};
     const content = document.createElement('div');
     content.style.cssText = 'width:100%;height:100%;';
 
@@ -18,7 +19,7 @@ function createImageWidget(dataUrl) {
     `;
     }
 
-    const { id, element, body } = WidgetManager.create('image', '画像', '🖼️', content, { width: 300, height: 220 });
+    const { id, element, body } = WidgetManager.create('image', '画像', '🖼️', content, Object.assign({ width: 300, height: 220 }, opts));
     element.classList.add('transparent-bg');
 
     if (!dataUrl) {
