@@ -1,0 +1,85 @@
+/* Settings share the workspace, so the result stays visible. */
+.card-inspector { flex: 0 0 326px; width: 326px; min-height: 0; background: #fff; border-left: 1px solid #e0e4ee; display: flex; flex-direction: column; }
+.card-inspector[hidden] { display: none; }
+.inspector-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 66px; padding: 10px 18px; border-bottom: 1px solid #e9ecf3; }
+.inspector-header h2 { font-size: 17px; color: #303c58; }
+.inspector-header .icon-button { width: 44px; height: 44px; flex-shrink: 0; }
+.inspector-body { overflow: auto; overscroll-behavior: contain; padding: 20px 18px 28px; flex: 1; min-height: 0; }
+.inspector-section h3 { font-size: 14px; margin-bottom: 12px; color: #43516c; }
+.card-inspector .card-colors { gap: 9px; }
+.card-inspector .card-swatch { height: 44px; border-radius: 9px; }
+.card-inspector .card-custom-color { margin: 16px 0 22px; gap: 8px; }
+.card-inspector .card-custom-color label { gap: 8px; }
+.card-inspector .card-custom-color input { width: 40px; height: 40px; }
+.card-inspector .position-details summary { min-height: 40px; font-size: 14px; }
+.card-inspector .position-fields { margin-top: 10px; gap: 12px; }
+.card-inspector .position-fields input { min-height: 44px; }
+.inspector-check { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 1.6; margin-top: 16px; }
+.inspector-check input { width: 18px; height: 18px; flex-shrink: 0; accent-color: #4b50c8; }
+.inspector-hint { color: #626e88; font-size: 12px; line-height: 1.6; margin-top: 8px; }
+.card-inspector .card-tool-settings { margin-bottom: 20px; padding-bottom: 20px; }
+.card-inspector .timer-presets { grid-template-columns: repeat(3,1fr); }
+.card-inspector .timer-custom { gap: 8px; }
+.card-inspector .timer-custom .input { width: 54px; }
+.card-inspector .clock-palettes { gap: 6px; }
+.card-inspector .clock-palette { flex-direction: column; gap: 5px; font-size: 13px; min-height: 64px; }
+.card-inspector .clock-custom-fields { grid-template-columns: 1fr; }
+.card-inspector .clock-custom-fields input { width: 42px; height: 42px; }
+.widget.selected { outline: 2px solid #656bd2; outline-offset: 2px; }
+.widget.dragging { z-index: 110; }
+.alignment-guide { position: absolute; pointer-events: none; z-index: 120; background: #4b50c8; box-shadow: 0 0 0 1px #ffffffaa; }
+.alignment-guide.vertical { width: 1.5px; }
+.alignment-guide.horizontal { height: 1.5px; }
+.alignment-guide.size-guide { background: #aa651b; }
+.alignment-guide span { position: absolute; padding: 3px 6px; border-radius: 4px; background: #aa651b; color: #fff; font-size: 14px; white-space: nowrap; }
+.alignment-guide.horizontal span { left: 50%; top: 4px; transform: translateX(-50%); }
+.alignment-guide.vertical span { left: 4px; top: 50%; transform: translateY(-50%); }
+
+/* The clock gives the space to the parts the teacher chooses to show. */
+.widget .clock-content { max-height: none; display: grid; grid-template: minmax(0,1fr) auto / minmax(0,1fr); align-items: stretch; justify-items: stretch; gap: 8px; }
+.clock-main { display: grid; grid-template: minmax(0,1fr) minmax(0,.40fr) / minmax(0,1fr); width: 100%; height: 100%; min-width: 0; min-height: 0; gap: 8px; }
+.widget .clock-content[data-mode="analog"] .clock-main,
+.widget .clock-content[data-mode="digital"] .clock-main { grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.widget .clock-content .clock-digital-below { display: grid; grid-template-rows: minmax(0,1fr) auto; min-width: 0; min-height: 0; height: 100%; }
+.widget .clock-content .clock-answer-slot { min-height: 0; min-width: 0; height: 100%; overflow: hidden; position: relative; }
+.widget .clock-content .clock-display { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: max-content; font-size: 40px; line-height: 1.12; white-space: nowrap; }
+.clock-measure { position: absolute; visibility: hidden; pointer-events: none; width: max-content; font: 550 100px/1.12 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -.035em; white-space: nowrap; }
+.widget .clock-content .clock-date-line { margin: 0; text-align: center; font-size: clamp(12px,3cqi,22px); line-height: 1.4; white-space: nowrap; display: block; }
+.widget .clock-content .clock-key { font-size: clamp(12px,2.8cqi,18px); margin-top: 3px; line-height: 1.4; }
+.widget .clock-content .clock-key i { box-shadow: 0 0 0 .75px var(--clock-ink); }
+.widget .clock-content[data-edu="true"] .clock-key { display: flex; }
+.widget .clock-content[data-mode="analog"] .clock-digital-below,
+.widget .clock-content[data-mode="digital"] .analog-clock-container,
+.widget .clock-content .clock-date-line[hidden] { display: none; }
+.widget .clock-content[data-date="false"] { grid-template-rows: minmax(0,1fr); }
+.widget .clock-content[data-mode="digital"] { container-type: normal; }
+.clock-settings .clock-view-settings { display: grid; gap: 14px; width: 100%; }
+.clock-setting-label { font-size: 14px; color: #43516c; display: grid; gap: 9px; }
+.clock-mode-group { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; background: #f0f2f8; border-radius: 10px; padding: 4px; }
+.clock-mode-option { min-height: 44px; padding: 7px 3px; font-size: 13px; line-height: 1.4; border: 0; border-radius: 7px; color: #53617b; background: transparent; }
+.clock-mode-option[aria-pressed="true"] { background: #fff; color: #383eb0; box-shadow: 0 1px 5px #23335418; }
+.clock-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.clock-setting-row .inspector-check { margin: 0; }
+.clock-settings .clock-answer-setting { margin: 0; font-size: 14px; }
+.clock-size-label { display: grid; grid-template-columns: 1fr auto; gap: 10px; font-size: 14px; color: #43516c; }
+.clock-size { grid-column: 1/-1; width: 100%; min-height: 32px; accent-color: #4b50c8; }
+.clock-size-value { font-variant-numeric: tabular-nums; font-weight: 700; }
+.clock-size-label:has(input:disabled) { opacity: .5; }
+.clock-appearance { margin-top: 18px; }
+.clock-type-btn[aria-pressed="true"] { color: #383eb0; border-color: #a9aee6; background: #eff0ff; }
+.clock-settings[data-mode="digital"] :is(.clock-type-btn,.clock-answer-setting),
+.clock-settings[data-mode="analog"] :is(.clock-size-label,.sw-size-ends,.clock-answer-setting),
+.clock-settings[data-edu="false"] .clock-answer-setting { display: none; }
+.clock-settings[data-mode="digital"] .clock-custom-fields label:not([data-color="text"]) { display: none; }
+@container(max-height:250px) { .clock-content[data-mode="both"] .clock-main { grid-template: minmax(0,1fr) / minmax(0,1fr) minmax(0,1.2fr); } }
+@container(min-aspect-ratio:3/2) { .clock-content[data-mode="both"] .clock-main { grid-template: minmax(0,1fr) / minmax(0,1fr) minmax(0,1.2fr); } }
+@media(max-width:1100px) { .card-inspector { flex-basis: 300px; width: 300px; } }
+@media(max-width:760px) {
+  .card-inspector { position: fixed; bottom: 0; left: 58px; right: 0; width: auto; height: 46dvh; z-index: 150; border: 1px solid #dce1ed; border-radius: 16px 16px 0 0; box-shadow: 0 -5px 24px #27365312; }
+  .inspector-open .workspace-main { padding-bottom: 46dvh; }
+  body:not(.presenting).inspector-open .widget.selected { height: clamp(180px,calc(54dvh - 210px),320px) !important; }
+  .inspector-header { min-height: 52px; padding: 4px 12px; }
+  .inspector-body { padding: 14px 14px 24px; }
+  .card-inspector .clock-palette { flex-direction: row; min-height: 48px; }
+  .card-inspector .clock-custom-fields { grid-template-columns: 1fr; }
+}

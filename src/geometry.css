@@ -1,0 +1,151 @@
+/* One proportional drawing area for the dial, numerals and apple display. */
+.widget:is([data-type="timer"],[data-type="vtimer"],[data-type="clock"]) .widget-body {
+  padding: 6px 16px 16px;
+  overflow: hidden;
+}
+.countdown-content {
+  display: grid;
+  grid-template: minmax(0, 1fr) 18px 44px / minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: calc(100cqw + 64px);
+}
+.timer-visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+.countdown-ring { width: 100cqmin; height: 100cqmin; overflow: visible; }
+.timer-readout {
+  position: absolute;
+  font: 650 26cqmin/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.04em;
+  color: #3f477d;
+  white-space: nowrap;
+}
+.timer-state-label {
+  min-height: 0;
+  margin: 0;
+  color: #626e88;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+.countdown-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 62px 40px;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+  width: min(100%, 290px);
+  justify-self: center;
+}
+.countdown-actions .button, .countdown-actions .icon-button {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 7px 6px;
+  font-size: 14px;
+}
+.countdown-actions .timer-start-btn { gap: 5px; }
+.countdown-actions .timer-extend { font-size: 13px; }
+.countdown-actions .timer-reset-btn { border: 1px solid #e1e5ef; }
+.apple-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--apple-columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--apple-rows), minmax(0, 1fr));
+  place-items: center;
+  position: absolute;
+  top: 4%;
+  width: 92%;
+  height: 68%;
+  gap: 2px;
+  padding: 0;
+  font-size: min(calc(82cqw / var(--apple-columns)), calc(60cqh / var(--apple-rows)));
+  line-height: 1;
+}
+.apple-mode .timer-readout { font-size: 22cqmin; bottom: 2%; }
+.apple-grid .eaten { opacity: .18; }
+
+/* Settings have a stable home, independent of the card's size and focus. */
+.card-tool-settings { padding-bottom: 22px; margin-bottom: 22px; border-bottom: 1px solid #e5e8f1; }
+.tool-settings-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+.timer-settings-panel { display: grid; gap: 16px; }
+.timer-settings-panel .tool-settings-title { margin: 0; }
+.card-tool-settings :is(.timer-custom,.timer-sound,.clock-settings) { display: flex !important; }
+.card-tool-settings .timer-presets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.card-tool-settings .timer-preset { min-width: 0; min-height: 42px; font-size: 14px; padding: 6px; }
+.card-tool-settings .timer-custom { justify-content: flex-start; gap: 12px; flex-wrap: wrap; }
+.card-tool-settings .timer-custom label { font-size: 14px; color: #53607a; flex-direction: row-reverse; }
+.card-tool-settings .timer-custom .input { width: 65px; min-height: 42px; font-size: 16px; padding: 8px; }
+.card-tool-settings .timer-custom .btn { min-height: 42px; padding: 8px 16px; font-size: 14px; }
+.card-tool-settings .timer-sound { font-size: 14px; color: #53607a; min-height: 36px; }
+.card-tool-settings .timer-sound input { width: 18px; height: 18px; }
+.card-tool-settings .visual-options { justify-content: flex-start; }
+.card-tool-settings .clock-settings { flex-wrap: wrap; gap: 8px; }
+.card-tool-settings .clock-settings .btn { min-height: 44px; font-size: 14px; padding: 8px 14px; }
+.widget-header:focus-visible, .widget-resize:focus-visible { outline: 3px solid #d17d12; outline-offset: -3px; }
+.widget-title { min-width: 0; }
+.widget-title-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.widget-title-icon, .widget-controls { flex-shrink: 0; }
+.widget.dragging { opacity: 1; transition: none; }
+.widget.dragging .widget-header { cursor: grabbing; }
+.widget.dragging, .widget.dragging * { user-select: none; }
+.widget-resize { width: 28px; height: 28px; }
+.app-dialog[open] { animation: dialog-arrive 140ms ease-out; }
+@keyframes dialog-arrive { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+/* The clock shares a fixed viewBox and updates only its hands. */
+.clock-content { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; width: 100%; height: 100%; min-height: 0; }
+.clock-content[data-mode="both"] { max-height: calc(100cqw + 64px); }
+.analog-clock-container { min-height: 0; min-width: 0; width: 100%; height: 100%; }
+.analog-clock { width: 100%; height: 100%; }
+.clock-digital-below { text-align: center; min-width: 0; }
+.clock-display { font-size: clamp(16px, 8cqi, 32px); line-height: 1.12; white-space: nowrap; }
+.clock-date-line { color: #626e88; font-size: 13px; line-height: 1.5; margin-top: 8px; white-space: nowrap; }
+.clock-content[data-mode="digital"] { grid-template-rows: minmax(0, 1fr); container-type: size; }
+.clock-content[data-mode="digital"] .analog-clock-container { display: none; }
+.clock-content[data-mode="digital"] .clock-digital-below { align-self: center; }
+.clock-content[data-mode="digital"] .clock-display { font-size: min(28cqw, 58cqh); }
+.clock-content[data-mode="digital"][data-hour-format="12"] .clock-display { font-size: min(19cqw, 58cqh); }
+
+/* Short cards use two columns, preserving both the circle and the controls. */
+@container (max-width: 270px) {
+  .countdown-actions { grid-template-columns: minmax(0, 1fr) 50px 36px; gap: 4px; }
+  .countdown-actions .button { font-size: 12px; padding: 6px 4px; }
+  .countdown-actions .timer-start-btn svg { width: 16px; height: 16px; }
+  .countdown-actions .timer-extend { font-size: 12px; }
+}
+@container (max-height: 290px) {
+  .widget-body:has(.countdown-content) { padding: 4px 12px 12px; }
+  .countdown-content { grid-template: minmax(0, 1fr) 16px / minmax(0, 1fr) 92px; column-gap: 10px; row-gap: 4px; width: min(100%, calc(100cqh + 32px)); }
+  .timer-visual { grid-column: 1; grid-row: 1; }
+  .timer-state-label { grid-column: 1; grid-row: 2; font-size: 10px; line-height: 16px; }
+  .countdown-actions { grid-column: 2; grid-row: 1 / 3; grid-template: 40px 40px / 1fr 1fr; align-self: center; gap: 5px; }
+  .countdown-actions .timer-start-btn { grid-column: 1 / -1; }
+  .countdown-actions .button, .countdown-actions .icon-button { height: 40px; min-height: 40px; padding: 4px; font-size: 12px; }
+  .countdown-actions .timer-start-btn svg { width: 14px; height: 14px; }
+  .countdown-actions .timer-extend { font-size: 11px; }
+  .clock-content[data-mode="both"] { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: center; }
+  .clock-content[data-mode="both"] .clock-display { font-size: 9cqi; }
+  .clock-content[data-mode="both"][data-hour-format="12"] .clock-display { font-size: 6cqi; }
+  .clock-content[data-edu="true"] .clock-display { font-size: 6cqi; }
+  .clock-content[data-mode="both"] .clock-date-line { white-space: normal; font-size: 11px; margin-top: 5px; }
+}
+@media(max-width:760px) {
+  body:not(.presenting) .widget:is([data-type="timer"],[data-type="vtimer"],[data-type="clock"]) { container-type: size; }
+  body:not(.presenting) .widget:is([data-type="timer"],[data-type="vtimer"]) { height: 420px !important; }
+  .card-tool-settings .timer-custom { gap: 8px; }
+  .card-tool-settings .timer-custom .input { width: 56px; }
+}
+@media(prefers-reduced-motion:reduce) { .app-dialog[open] { animation: none; } }

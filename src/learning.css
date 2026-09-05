@@ -1,0 +1,43 @@
+/* Numeric time and visual quantity are intentionally different tools. */
+.numeric-countdown .countdown-ring, .visual-countdown .timer-meter { display: none; }
+.numeric-countdown .timer-readout { font-size: min(34cqw, 56cqh); letter-spacing: -.035em; }
+.timer-meter { position: absolute; top: calc(50% + 25cqmin); width: 76%; height: 4px; border-radius: 10px; background: #dfe3f1; overflow: hidden; }
+.timer-meter span { display: block; width: 100%; height: 100%; background: #656ad1; transform-origin: left; transition: transform .25s linear; }
+.visual-countdown .countdown-ring { width: 82cqmin; height: 82cqmin; align-self: start; margin-top: 2cqmin; }
+.visual-countdown .visual-track { fill: #e9edf8; stroke: #c4cce0; stroke-width: 1; }
+.visual-sector { fill: #5d65cf; }
+.visual-countdown .visual-center { fill: #fff; stroke: none; }
+.visual-countdown .timer-readout { font-size: 16cqmin; bottom: 0; line-height: 1; letter-spacing: -.02em; }
+.visual-countdown .timer-visual { max-height: 100%; }
+.visual-countdown .apple-grid { top: 0; height: 76%; width: 100%; gap: 5px; }
+.food-piece { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: visible; }
+.food-ghost { opacity: .09; filter: grayscale(1); }
+.food-crumb { opacity: 0; pointer-events: none; }
+.apple-grid .eaten { opacity: 1; filter: none; }
+.visual-countdown.numbers-hidden .timer-readout { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); font-size: 1px; }
+.visual-countdown.numbers-hidden .countdown-ring { width: 100cqmin; height: 100cqmin; align-self: center; margin: 0; }
+.visual-countdown.numbers-hidden .apple-grid { top: 0; height: 100%; }
+.widget[data-card-dark="true"] .visual-track, .widget.transparent-bg .visual-track { fill: #e9edf8; stroke: #b6bfd5; }
+.widget[data-card-dark="true"] .visual-sector { fill: #747be8; }
+.widget[data-card-dark="true"] .timer-meter { background: #ffffff28; }
+.widget[data-card-dark="true"] .timer-meter span { background: #b4b6ff; }
+.widget[data-card-dark="true"] .food-ghost { opacity: .2; }
+.timer-warning .visual-sector { fill: #b9622d; }
+.reading-choice { display: grid; gap: 9px; font-size: 14px; font-weight: 700; margin: 12px 8px; }
+.reading-choice select { width: 100%; min-height: 44px; }
+.reading-note { font-size: 13px; color: #626e88; line-height: 1.7; margin: 0 8px 14px; }
+body[data-reading="easy"] .activity-mark { font-size: clamp(12px, 5cqi, 18px); }
+body[data-reading="easy"] .activity-name { white-space: normal; }
+.clock-answer-slot { position: relative; min-height: 44px; display: grid; place-items: center; }
+.clock-answer-btn { position: absolute; min-height: 40px; min-width: 72px; font-size: 13px; padding: 6px 10px; }
+.clock-display.answer-covered { visibility: hidden; }
+.clock-key { display: none; justify-content: center; gap: 16px; margin-top: 8px; font-size: 14px; line-height: 1.5; }
+.clock-key span { display: inline-flex; align-items: center; gap: 5px; }
+.clock-key i { display: block; width: 12px; height: 5px; border-radius: 3px; background: #ad5b12; }
+.clock-key .minute-key i { width: 22px; height: 3px; background: #355fab; }
+.clock-content[data-edu="true"] .clock-key { display: flex; }
+.clock-content[data-edu="true"] :is(.clock-date-line,.clock-second-hand) { display: none; }
+.clock-answer-setting { display: flex; align-items: center; gap: 9px; flex-basis: 100%; font-size: 14px; margin-top: 12px; color: #53607a; }
+.clock-answer-setting input { width: 18px; height: 18px; accent-color: #4b50c8; }
+@container(max-height:290px) { .clock-key { font-size: 12px; gap: 8px; } .clock-key .minute-key i { width: 16px; } }
+@media(prefers-reduced-motion:reduce) { .timer-meter span { transition: none; } .food-crumb { display: none; } }

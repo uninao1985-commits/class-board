@@ -1,251 +1,47 @@
-/* ============================================
-   ウィジェットマネージャー v8
-   - スナップ整列機能
-   - 状態保存/復元対応（getState）
-   ============================================ */
-
-const WidgetManager = (() => {
-  let widgets = [];
-  let nextId = 1;
-  let nextZ = 1;
-  let selectedId = null;
-  const SNAP_DISTANCE = 12;
-
-  const canvas = () => document.getElementById('canvas');
-
-  function deselectAll() {
-    document.querySelectorAll('.widget.selected').forEach(w => w.classList.remove('selected'));
-    selectedId = null;
+const WidgetManager=(()=>{
+  const C=ClassBoardCore;let widgets=[],onChange=()=>{},onBefore=()=>{},selected=null,snapEnabled=true;
+  const canvas=()=>document.getElementById('canvas');
+  const locked=()=>document.body.classList.contains('presenting');
+  const scale=()=>canvas().getBoundingClientRect().width/C.WIDTH||1;
+  function selectionEvent(){document.dispatchEvent(new CustomEvent('widget-selection',{detail:{id:selected}}));}
+  function deselectAll(){if(!selected)return;widgets.forEach(w=>w.element.classList.remove('selected'));selected=null;selectionEvent();}
+  function select(id){if(selected===id)return;const w=widgets.find(w=>w.id===id);if(!w)return;widgets.forEach(item=>item.element.classList.toggle('selected',item===w));selected=id;selectionEvent();}
+  document.addEventListener('pointerdown',e=>{if(!e.target.closest('.widget,#cardInspector,button,input,select,textarea,a'))deselectAll();});
+  function clearGuides(){canvas()?.querySelectorAll('.alignment-guide').forEach(el=>el.remove());}
+  function drawGuides(guides){
+    clearGuides();const thickness=1.5/scale();
+    function line(vertical,at,from,to,size){const el=document.createElement('div');el.className='alignment-guide '+(vertical?'vertical':'horizontal')+(size?' size-guide':'');el.setAttribute('aria-hidden','true');Object.assign(el.style,vertical?{left:at+'px',top:from+'px',height:(to-from)+'px',width:thickness+'px'}:{top:at+'px',left:from+'px',width:(to-from)+'px',height:thickness+'px'});if(size){const label=document.createElement('span');label.textContent=vertical?'同じ高さ':'同じ幅';el.append(label);}canvas().append(el);}
+    for(const g of guides){if(g.kind==='size'){for(const part of [g.primary,g.reference])line(g.axis==='y',part.cross,part.from,part.to,true);}else line(g.axis==='x',g.at,g.from,g.to,false);}
   }
-
-  function selectWidget(id) {
-    deselectAll();
-    const el = document.getElementById(id);
-    if (el) { el.classList.add('selected'); selectedId = id; }
-  }
-
-  document.addEventListener('pointerdown', (e) => {
-    if (!e.target.closest('.widget') && !e.target.closest('.dock') && !e.target.closest('.modal') && !e.target.closest('.screen-tabs')) {
-      deselectAll();
+  function create(type,title,icon,content,options={}){
+    const model=C.widget({type,id:options.id||C.id(),x:options.x??(40+(widgets.length%5)*35),y:options.y??(40+(widgets.length%5)*30),width:options.width||340,height:options.height||280,bgState:options.bgState,color:options.color,data:options.data});
+    const el=document.createElement('section');el.className='widget';el.id=model.id;el.dataset.type=type;el.setAttribute('aria-label',title);
+    el.innerHTML='<div class="widget-header" tabindex="0"><div class="widget-title"><span class="widget-title-icon" aria-hidden="true"></span><span class="widget-title-label"></span></div><div class="widget-controls"><button class="widget-ctrl-btn bg-toggle-btn" title="カードの背景を変更" aria-label="カードの背景を変更">◐</button><button class="widget-ctrl-btn close-btn" title="カードを削除" aria-label="カードを削除">×</button></div></div><div class="widget-body"></div><div class="widget-resize" role="button" tabindex="0" aria-label="大きさを変える。矢印キーで調整"></div>';
+    const toolIcon=document.querySelector(type==='qr'?'#addQRBtn svg':'[data-widget="'+type+'"] svg');if(toolIcon)el.querySelector('.widget-title-icon').append(toolIcon.cloneNode(true));else if(type==='image')el.querySelector('.widget-title-icon').append(createClassIcon('image'));else el.querySelector('.widget-title-icon').textContent=icon;el.querySelector('.widget-title-label').textContent=ClassBoardWords.title(type,title);
+    setClassControl(el.querySelector('.close-btn'),'close');setClassControl(el.querySelector('.bg-toggle-btn'),'settings');el.querySelector('.bg-toggle-btn').setAttribute('aria-label','カードの色・位置・大きさを設定');el.querySelector('.bg-toggle-btn').title='カードの設定';
+    const header=el.querySelector('.widget-header');header.setAttribute('aria-label',title+'を移動。矢印キーで移動、Shiftと矢印で大きさを変更');
+    const body=el.querySelector('.widget-body');if(typeof content==='string')body.innerHTML=content;else body.append(content);
+    const wd={id:model.id,type,element:el,model,read:()=>model.data,cleanup:()=>{}};widgets.push(wd);
+    function place(notify=true){Object.assign(el.style,{left:model.x+'px',top:model.y+'px',width:model.width+'px',height:model.height+'px',backgroundColor:model.color||''});el.classList.toggle('transparent-bg',model.bgState===1);el.classList.toggle('white-bg',model.bgState===2);el.classList.toggle('custom-color',!!model.color&&model.bgState!==1);let dark=false;if(model.color){const rgb=model.color.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);dark=rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722<.179;}el.dataset.cardDark=String(dark&&model.bgState!==1);el.style.setProperty('--card-ink',dark?'#ffffff':'#000000');if(notify)el.dispatchEvent(new CustomEvent('widget-resize'));}
+    wd.place=notify=>{place(notify);document.dispatchEvent(new CustomEvent('widget-layout',{detail:{id:model.id}}));};place();canvas().querySelector('.board-empty')?.remove();canvas().append(el);
+    el.addEventListener('pointerdown',()=>{if(!locked())select(model.id);});
+    el.querySelector('.close-btn').addEventListener('click',()=>{if(locked())return;onBefore();remove(model.id);onChange();});
+    el.querySelector('.bg-toggle-btn').addEventListener('click',()=>{if(locked())return;window.ClassBoard?.configureCard(model.id);});
+    function pointer(e,resizing){if(locked()||matchMedia('(max-width:760px)').matches||e.button!==0||e.target.closest('button,input,select,textarea'))return;e.preventDefault();e.stopPropagation();select(model.id);const s=scale(),x=e.clientX,y=e.clientY,start={...model},peers=widgets.map(w=>({...w.model}));const target=e.currentTarget;target.setPointerCapture(e.pointerId);let frame=0,finished=false,moved=false,rollback=null,lock={},guides=[],last={clientX:x,clientY:y,altKey:e.altKey};
+      const paint=()=>{frame=0;wd.place(resizing);drawGuides(guides);};
+      const apply=ev=>{last=ev;if(!moved){if(Math.hypot(ev.clientX-x,ev.clientY-y)<3)return;rollback=onBefore();moved=true;el.classList.add('dragging');}const dx=(ev.clientX-x)/s,dy=(ev.clientY-y)/s,raw={...start};if(resizing){raw.width=start.width+dx;raw.height=start.height+dy;}else{raw.x=Math.round(start.x+dx);raw.y=Math.round(start.y+dy);}const result=ClassBoardLayout.snapLayout({rect:raw,peers,mode:resizing?'resize':'move',scale:s,altKey:ev.altKey||!snapEnabled,previous:lock});for(const key of ['x','y','width','height'])model[key]=result.rect[key];lock=result.lock;guides=result.guides;if(!frame)frame=requestAnimationFrame(paint);};
+      const move=ev=>{if(ev.pointerId===e.pointerId)apply(ev);};
+      const keys=ev=>{if(ev.key==='Alt'&&moved)apply({clientX:last.clientX,clientY:last.clientY,altKey:ev.type==='keydown'});if(ev.key==='Escape'||(ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='z'){ev.preventDefault();ev.stopPropagation();end({pointerId:e.pointerId,type:'pointercancel'});}};
+      const end=ev=>{if(finished||ev.pointerId!==e.pointerId)return;if(ev.type==='pointerup')move(ev);finished=true;if(ev.type==='pointercancel'&&moved){for(const key of ['x','y','width','height'])model[key]=start[key];guides=[];if(typeof rollback==='function')rollback();}if(frame||moved&&ev.type==='pointercancel'){if(frame)cancelAnimationFrame(frame);paint();}el.classList.remove('dragging');clearGuides();target.removeEventListener('pointermove',move);target.removeEventListener('pointerup',end);target.removeEventListener('pointercancel',end);target.removeEventListener('lostpointercapture',end);document.removeEventListener('keydown',keys,true);document.removeEventListener('keyup',keys,true);if(target.hasPointerCapture(e.pointerId))target.releasePointerCapture(e.pointerId);if(moved)onChange();};target.addEventListener('pointermove',move);target.addEventListener('pointerup',end);target.addEventListener('pointercancel',end);target.addEventListener('lostpointercapture',end);document.addEventListener('keydown',keys,true);document.addEventListener('keyup',keys,true);
     }
-  });
-
-  function calcSnap(draggingEl, currentX, currentY) {
-    const canvasRect = canvas().getBoundingClientRect();
-    const dw = draggingEl.offsetWidth;
-    const dh = draggingEl.offsetHeight;
-    let snapX = currentX, snapY = currentY;
-    let snappedH = false, snappedV = false;
-
-    const canvasEdges = {
-      left: 0, centerX: (canvasRect.width - dw) / 2, right: canvasRect.width - dw,
-      top: 0, centerY: (canvasRect.height - dh) / 2, bottom: canvasRect.height - dh,
-    };
-
-    if (!snappedH && Math.abs(currentX - canvasEdges.left) < SNAP_DISTANCE) { snapX = canvasEdges.left; snappedH = true; }
-    if (!snappedH && Math.abs(currentX - canvasEdges.centerX) < SNAP_DISTANCE) { snapX = canvasEdges.centerX; snappedH = true; }
-    if (!snappedH && Math.abs(currentX - canvasEdges.right) < SNAP_DISTANCE) { snapX = canvasEdges.right; snappedH = true; }
-    if (!snappedV && Math.abs(currentY - canvasEdges.top) < SNAP_DISTANCE) { snapY = canvasEdges.top; snappedV = true; }
-    if (!snappedV && Math.abs(currentY - canvasEdges.centerY) < SNAP_DISTANCE) { snapY = canvasEdges.centerY; snappedV = true; }
-    if (!snappedV && Math.abs(currentY - canvasEdges.bottom) < SNAP_DISTANCE) { snapY = canvasEdges.bottom; snappedV = true; }
-
-    widgets.forEach(w => {
-      if (w.element === draggingEl || !w.element.parentElement) return;
-      const ow = w.element.offsetWidth, oh = w.element.offsetHeight;
-      const ox = parseInt(w.element.style.left) || 0, oy = parseInt(w.element.style.top) || 0;
-
-      if (!snappedH && Math.abs(currentX - ox) < SNAP_DISTANCE) { snapX = ox; snappedH = true; }
-      if (!snappedH && Math.abs((currentX + dw) - (ox + ow)) < SNAP_DISTANCE) { snapX = ox + ow - dw; snappedH = true; }
-      if (!snappedH && Math.abs(currentX - (ox + ow + 8)) < SNAP_DISTANCE) { snapX = ox + ow + 8; snappedH = true; }
-      if (!snappedH && Math.abs((currentX + dw) - (ox - 8)) < SNAP_DISTANCE) { snapX = ox - dw - 8; snappedH = true; }
-      if (!snappedV && Math.abs(currentY - oy) < SNAP_DISTANCE) { snapY = oy; snappedV = true; }
-      if (!snappedV && Math.abs((currentY + dh) - (oy + oh)) < SNAP_DISTANCE) { snapY = oy + oh - dh; snappedV = true; }
-      if (!snappedV && Math.abs(currentY - (oy + oh + 8)) < SNAP_DISTANCE) { snapY = oy + oh + 8; snappedV = true; }
-      if (!snappedV && Math.abs((currentY + dh) - (oy - 8)) < SNAP_DISTANCE) { snapY = oy - dh - 8; snappedV = true; }
-    });
-
-    return { x: snapX, y: snapY };
+    header.addEventListener('pointerdown',e=>pointer(e,false));el.querySelector('.widget-resize').addEventListener('pointerdown',e=>pointer(e,true));
+    function key(e){if(locked()||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)||e.target.closest('button'))return;e.preventDefault();onBefore();select(model.id);const dx=e.key==='ArrowRight'?8:e.key==='ArrowLeft'?-8:0,dy=e.key==='ArrowDown'?8:e.key==='ArrowUp'?-8:0,resizing=e.shiftKey||e.target.classList.contains('widget-resize');if(resizing){model.width=C.clamp(model.width+dx,220,C.WIDTH-model.x);model.height=C.clamp(model.height+dy,180,C.HEIGHT-model.y);}else{model.x=C.clamp(model.x+dx,0,C.WIDTH-model.width);model.y=C.clamp(model.y+dy,0,C.HEIGHT-model.height);}wd.place(resizing);onChange();}
+    header.addEventListener('keydown',key);el.querySelector('.widget-resize').addEventListener('keydown',key);
+    requestAnimationFrame(()=>el.dispatchEvent(new CustomEvent('widget-resize')));
+    return {id:model.id,element:el,body};
   }
-
-  // 🌟 状態変更時のコールバック（自動保存用） 🌟
-  let onChangeCallback = null;
-  function onChange() { if (onChangeCallback) onChangeCallback(); }
-
-  function createWidgetWrapper(type, title, icon, content, options = {}) {
-    const id = `widget-${nextId++}`;
-    const el = document.createElement('div');
-    el.className = 'widget';
-    el.id = id;
-    el.dataset.type = type;
-
-    const w = options.width || 280;
-    const h = options.height || 200;
-    const canvasRect = canvas().getBoundingClientRect();
-    const x = options.x !== undefined ? options.x : Math.random() * (canvasRect.width - w - 40) + 20;
-    const y = options.y !== undefined ? options.y : Math.random() * (canvasRect.height - h - 40) + 20;
-
-    el.style.left = `${Math.max(0, x)}px`;
-    el.style.top = `${Math.max(0, y)}px`;
-    el.style.width = `${w}px`;
-    el.style.height = `${h}px`;
-    el.style.zIndex = nextZ++;
-
-    // 背景状態の復元
-    if (options.bgState === 1) el.classList.add('transparent-bg');
-    else if (options.bgState === 2) el.classList.add('white-bg');
-
-    el.innerHTML = `
-      <div class="widget-header">
-        <div class="widget-title">
-          <span class="widget-title-icon">${icon}</span>
-          ${title}
-        </div>
-        <div class="widget-controls">
-          <button class="widget-ctrl-btn bg-toggle-btn" title="背景切替">◐</button>
-          <button class="widget-ctrl-btn close-btn" title="閉じる">✕</button>
-        </div>
-      </div>
-      <div class="widget-body"></div>
-      <div class="widget-resize"></div>
-    `;
-
-    const body = el.querySelector('.widget-body');
-    if (typeof content === 'string') body.innerHTML = content;
-    else if (content instanceof HTMLElement) body.appendChild(content);
-
-    el.querySelector('.close-btn').addEventListener('click', (e) => { e.stopPropagation(); removeWidget(id); });
-
-    let bgState = options.bgState || 0;
-    el.querySelector('.bg-toggle-btn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      bgState = (bgState + 1) % 3;
-      el.classList.remove('transparent-bg', 'white-bg');
-      if (bgState === 1) el.classList.add('transparent-bg');
-      else if (bgState === 2) el.classList.add('white-bg');
-      // bgStateをwidgetDataに反映
-      const wd = widgets.find(ww => ww.id === id);
-      if (wd) wd.bgState = bgState;
-      onChange();
-    });
-
-    el.addEventListener('pointerdown', (e) => {
-      el.style.zIndex = nextZ++;
-      if (!el.classList.contains('selected')) selectWidget(id);
-    });
-
-    setupDrag(el);
-    setupResize(el);
-
-    canvas().appendChild(el);
-    const widgetData = { id, type, element: el, options, bgState };
-    widgets.push(widgetData);
-    selectWidget(id);
-    onChange();
-
-    return { id, element: el, body };
-  }
-
-  function setupDrag(el) {
-    const header = el.querySelector('.widget-header');
-    function startDrag(e, fromBody) {
-      if (e.target.closest('.widget-ctrl-btn, button, input, select, textarea, [contenteditable]')) return;
-      e.preventDefault();
-      el.classList.add('dragging');
-      el.style.zIndex = nextZ++;
-
-      const startX = e.clientX, startY = e.clientY;
-      const origX = parseInt(el.style.left) || 0;
-      const origY = parseInt(el.style.top) || 0;
-
-      const onMove = (e2) => {
-        const rawX = origX + e2.clientX - startX;
-        const rawY = origY + e2.clientY - startY;
-        const snapped = calcSnap(el, rawX, rawY);
-        el.style.left = `${snapped.x}px`;
-        el.style.top = `${snapped.y}px`;
-      };
-      const onUp = () => {
-        el.classList.remove('dragging');
-        document.removeEventListener('pointermove', onMove);
-        document.removeEventListener('pointerup', onUp);
-        onChange(); // 移動完了時に保存
-      };
-      document.addEventListener('pointermove', onMove);
-      document.addEventListener('pointerup', onUp);
-    }
-
-    header.addEventListener('pointerdown', (e) => startDrag(e, false));
-    el.querySelector('.widget-body').addEventListener('pointerdown', (e) => {
-      if (!el.classList.contains('selected') || document.body.classList.contains('fullscreen-mode')) {
-        startDrag(e, true);
-      }
-    });
-  }
-
-  function setupResize(el) {
-    const handle = el.querySelector('.widget-resize');
-    handle.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      const startX = e.clientX, startY = e.clientY;
-      const origW = el.offsetWidth, origH = el.offsetHeight;
-
-      const onMove = (e2) => {
-        el.style.width = `${Math.max(120, origW + e2.clientX - startX)}px`;
-        el.style.height = `${Math.max(80, origH + e2.clientY - startY)}px`;
-        el.dispatchEvent(new CustomEvent('widget-resize'));
-      };
-      const onUp = () => {
-        document.removeEventListener('pointermove', onMove);
-        document.removeEventListener('pointerup', onUp);
-        onChange(); // リサイズ完了時に保存
-      };
-      document.addEventListener('pointermove', onMove);
-      document.addEventListener('pointerup', onUp);
-    });
-  }
-
-  function removeWidget(id) {
-    const idx = widgets.findIndex(w => w.id === id);
-    if (idx === -1) return;
-    const w = widgets[idx];
-    w.element.style.transition = 'all 0.3s ease';
-    w.element.style.opacity = '0';
-    w.element.style.transform = 'scale(0.8)';
-    setTimeout(() => { w.element.remove(); if (w.cleanup) w.cleanup(); }, 300);
-    widgets.splice(idx, 1);
-    if (selectedId === id) selectedId = null;
-    onChange();
-  }
-
-  function setCleanup(id, fn) { const w = widgets.find(w => w.id === id); if (w) w.cleanup = fn; }
-
-  function clearAll() { [...widgets].forEach(w => removeWidget(w.id)); }
-
-  // 🌟 現在の全ウィジェットの状態をJSON化可能な形式で取得 🌟
-  function getState() {
-    return widgets.map(w => {
-      const el = w.element;
-      return {
-        type: w.type,
-        x: parseInt(el.style.left) || 0,
-        y: parseInt(el.style.top) || 0,
-        width: el.offsetWidth,
-        height: el.offsetHeight,
-        bgState: w.bgState || 0,
-      };
-    });
-  }
-
-  // 🌟 状態変更コールバックを登録 🌟
-  function setOnChange(fn) { onChangeCallback = fn; }
-
-  return {
-    create: createWidgetWrapper,
-    remove: removeWidget,
-    setCleanup,
-    clearAll,
-    deselectAll,
-    getState,
-    setOnChange,
-  };
+  function remove(id){const i=widgets.findIndex(w=>w.id===id);if(i<0)return;const [w]=widgets.splice(i,1);w.cleanup();w.element.remove();if(selected===id){selected=null;selectionEvent();}}
+  function clearAll(){clearGuides();widgets.slice().forEach(w=>remove(w.id));}
+  function getState(){return widgets.map(w=>({...w.model,data:C.data(w.type,w.read())}));}
+  const api={create,remove,clearAll,setSnap:value=>{snapEnabled=value!==false;},deselectAll,getState,select,setSettings:(id,node)=>{const w=widgets.find(w=>w.id===id);if(w)w.settings=node;},mountSettings:(id,target)=>{const w=widgets.find(w=>w.id===id);if(w?.settings){target.append(w.settings);return true;}return false;},setOptions:(id,patch)=>{const w=widgets.find(w=>w.id===id);if(w){onBefore();const next=C.widget({...w.model,...patch});Object.assign(w.model,next);w.place();onChange();}},setCleanup:(id,fn)=>{const w=widgets.find(w=>w.id===id);if(w)w.cleanup=fn;},setSerializer:(id,fn)=>{const w=widgets.find(w=>w.id===id);if(w)w.read=fn;},setOnChange:fn=>{onChange=fn;},setOnBeforeChange:fn=>{onBefore=fn;},change:()=>onChange(),beforeChange:()=>onBefore(),selected:()=>selected};return api;
 })();

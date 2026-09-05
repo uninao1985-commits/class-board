@@ -9,12 +9,12 @@ function createCalendarWidget(opts) {
     // Header sizes scaling logic will be applied via CSS or JS
     content.innerHTML = `
     <div class="calendar-header">
-      <button class="btn-icon cal-prev">◀</button>
+      <button class="btn-icon cal-prev edit-only" aria-label="前の月">◀</button>
       <div class="calendar-header-title" style="flex:1;text-align:center;"></div>
-      <button class="btn-icon cal-next">▶</button>
+      <button class="btn-icon cal-next edit-only" aria-label="次の月">▶</button>
     </div>
     <div class="calendar-grid" style="flex:1;"></div>
-    <div class="widget-settings" style="justify-content:center;margin-top:6px;">
+    <div class="widget-settings edit-only" style="justify-content:center;margin-top:6px;">
       <button class="btn btn-sm btn-secondary cal-today-btn">今日に戻る</button>
     </div>
   `;
@@ -25,14 +25,15 @@ function createCalendarWidget(opts) {
     const grid = body.querySelector('.calendar-grid');
     const cssVarsTarget = body.querySelector('.calendar-grid'); // inline style target for scaling
 
-    let currentDate = new Date();
+    let offset=ClassBoardCore.data('calendar',opts.data).offset;
+    let currentDate = new Date(); currentDate.setDate(1); currentDate.setMonth(currentDate.getMonth()+offset);
 
     function scaleFont() {
         const bw = body.clientWidth;
         const bh = body.clientHeight;
 
         // カレンダーの大きさに応じてセルの文字サイズを変更
-        const baseSize = Math.max(10, Math.min(32, (bw + bh) / 45));
+        const baseSize = Math.max(14, Math.min(32, (bw + bh) / 35));
 
         title.style.fontSize = Math.max(14, baseSize * 1.5) + 'px';
 
@@ -50,10 +51,10 @@ function createCalendarWidget(opts) {
 
     function render(date) {
         const y = date.getFullYear(), m = date.getMonth();
-        title.textContent = `${y}年 ${m + 1}月`;
+        title.textContent = ClassBoardWords.text(`${y}年 ${m+1}月`,`${y}ねん ${m+1}がつ`);
         grid.innerHTML = '';
 
-        const days = ['日', '月', '火', '水', '木', '金', '土'];
+        const days = ClassBoardWords.easy()?ClassBoardWords.days:['日', '月', '火', '水', '木', '金', '土'];
         days.forEach(d => {
             const el = document.createElement('div');
             el.className = 'calendar-day-header';
@@ -96,10 +97,11 @@ function createCalendarWidget(opts) {
         requestAnimationFrame(scaleFont);
     }
 
-    body.querySelector('.cal-prev').addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() - 1); render(currentDate); });
-    body.querySelector('.cal-next').addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() + 1); render(currentDate); });
-    body.querySelector('.cal-today-btn').addEventListener('click', () => { currentDate = new Date(); render(currentDate); });
+    body.querySelector('.cal-prev').addEventListener('click', () => { WidgetManager.beforeChange(); offset--; currentDate.setMonth(currentDate.getMonth() - 1); render(currentDate); WidgetManager.change(); });
+    body.querySelector('.cal-next').addEventListener('click', () => { WidgetManager.beforeChange(); offset++; currentDate.setMonth(currentDate.getMonth() + 1); render(currentDate); WidgetManager.change(); });
+    body.querySelector('.cal-today-btn').addEventListener('click', () => { WidgetManager.beforeChange(); offset=0; currentDate = new Date(); currentDate.setDate(1); render(currentDate); WidgetManager.change(); });
 
     element.addEventListener('widget-resize', scaleFont);
+    WidgetManager.setSerializer(id,()=>({offset}));
     render(currentDate);
 }

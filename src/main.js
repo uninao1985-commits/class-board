@@ -1,373 +1,63 @@
-/* ============================================
-   クラスタイムスクリーン - メインアプリ v4
-   - 状態保存/復元対応（JSON方式）
-   - ウィジェットの位置・サイズ・設定が永続化
-   ============================================ */
-
-document.addEventListener('DOMContentLoaded', () => {
-    const widgetFactories = {
-        clock: createClockWidget,
-        timer: createTimerWidget,
-        vtimer: createVisualTimerWidget,
-        stopwatch: createStopwatchWidget,
-        calendar: createCalendarWidget,
-        text: createTextWidget,
-        randomizer: createRandomizerWidget,
-        image: createImageWidget,
-        sound: createSoundWidget
-    };
-
-    // --- ドックボタン ---
-    document.querySelectorAll('.dock-btn[data-widget]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const type = btn.dataset.widget;
-            if (widgetFactories[type]) {
-                widgetFactories[type]();
-                schedSave();
-                btn.style.transform = 'translateY(-5px) scale(1.12)';
-                btn.style.boxShadow = '0 10px 28px rgba(124,92,252,0.4)';
-                setTimeout(() => { btn.style.transform = ''; btn.style.boxShadow = ''; }, 300);
-            }
-        });
-    });
-
-    // --- 全クリア ---
-    document.getElementById('clearAllBtn').addEventListener('click', () => {
-        WidgetManager.clearAll();
-        schedSave();
-    });
-
-    // --- 全画面モード ---
-    let isFullscreen = false;
-    const exitBtn = document.createElement('button');
-    exitBtn.className = 'fullscreen-exit-btn';
-    exitBtn.textContent = '✕';
-    exitBtn.title = '全画面解除';
-    document.getElementById('app').appendChild(exitBtn);
-
-    function toggleFullscreen() {
-        isFullscreen = !isFullscreen;
-        document.body.classList.toggle('fullscreen-mode', isFullscreen);
-    }
-
-    document.getElementById('fullscreenBtn').addEventListener('click', toggleFullscreen);
-    exitBtn.addEventListener('click', toggleFullscreen);
-
-    // --- Ctrl+V 画像ペースト ---
-    document.addEventListener('paste', (e) => {
-        const items = e.clipboardData && e.clipboardData.items;
-        if (!items) return;
-        for (const item of items) {
-            if (item.type.startsWith('image/')) {
-                e.preventDefault();
-                const blob = item.getAsFile();
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    createImageWidget(ev.target.result);
-                    schedSave();
-                };
-                reader.readAsDataURL(blob);
-                return;
-            }
-        }
-    });
-
-    // ============================
-    // 背景設定
-    // ============================
-    const backgrounds = {
-        gradient1: 'linear-gradient(135deg,#0f0c29,#302b63,#24243e)',
-        gradient2: 'linear-gradient(135deg,#141e30,#243b55)',
-        gradient3: 'linear-gradient(135deg,#1a1a2e,#16213e,#0f3460)',
-        gradient4: 'linear-gradient(135deg,#2d1b69,#11998e)',
-        gradient5: 'linear-gradient(135deg,#232526,#414345)',
-        pastel1: 'linear-gradient(135deg,#ffecd2,#fcb69f)',
-        pastel2: 'linear-gradient(135deg,#a1c4fd,#c2e9fb)',
-        pastel3: 'linear-gradient(135deg,#fbc2eb,#a6c1ee)',
-        pastel4: 'linear-gradient(135deg,#d4fc79,#96e6a1)',
-        pastel5: 'linear-gradient(135deg,#fdcbf1,#e6dee9)',
-        pastel6: 'linear-gradient(135deg,#fff1eb,#ace0f9)',
-        pastel7: 'linear-gradient(135deg,#ffeaa7,#dfe6e9)',
-        solid1: '#1a1a2e',
-        solid2: '#f8f9fa',
-        solid3: '#e8f4f8',
-        solid4: '#fff8e7'
-    };
-
-    const lightBgs = ['pastel1', 'pastel2', 'pastel3', 'pastel4', 'pastel5', 'pastel6', 'pastel7', 'solid2', 'solid3', 'solid4'];
-
-    const bgModal = document.getElementById('bgModal');
-    document.getElementById('bgSettingsBtn').addEventListener('click', () => bgModal.classList.remove('hidden'));
-    document.getElementById('bgModalClose').addEventListener('click', () => bgModal.classList.add('hidden'));
-    bgModal.querySelector('.modal-overlay').addEventListener('click', () => bgModal.classList.add('hidden'));
-
-    function applyBg(key) {
-        const val = backgrounds[key];
-        if (!val) return;
-        document.body.style.background = val;
-        document.body.classList.toggle('light-mode', lightBgs.includes(key));
-        document.querySelectorAll('.bg-option').forEach(o => o.classList.remove('active'));
-        const opt = document.querySelector(`.bg-option[data-bg="${key}"]`);
-        if (opt) opt.classList.add('active');
-    }
-
-    document.querySelectorAll('.bg-option').forEach(opt => {
-        opt.addEventListener('click', () => {
-            const key = opt.dataset.bg;
-            applyBg(key);
-            screens[currentScreenId].bg = key;
-            saveScreens();
-        });
-    });
-
-    // ============================
-    // 🌟 状態保存/復元（JSON方式） 🌟
-    // ============================
-    let saveTimer = null;
-    function schedSave() {
-        clearTimeout(saveTimer);
-        saveTimer = setTimeout(saveScreens, 300);
-    }
-
-    // WidgetManagerの変更時に自動保存
-    WidgetManager.setOnChange(schedSave);
-
-    // テキストウィジェットの内容変更も保存
-    document.addEventListener('input', (e) => {
-        if (e.target.closest('.text-editor') || e.target.closest('.randomizer-names')) {
-            schedSave();
-        }
-    });
-
-    function saveScreens() {
-        if (currentScreenId && screens[currentScreenId]) {
-            // ウィジェットの状態をJSON形式で保存
-            screens[currentScreenId].widgets = WidgetManager.getState();
-
-            // テキストウィジェットの内容を保存
-            const textContents = {};
-            document.querySelectorAll('.widget[data-type="text"]').forEach((el, idx) => {
-                const editor = el.querySelector('.text-editor');
-                if (editor) textContents[idx] = editor.innerHTML;
-            });
-            screens[currentScreenId].textContents = textContents;
-
-            // ランダマイザーの名前を保存（既にlocalStorageで保存済みだが画面別にも）
-            const randNames = {};
-            document.querySelectorAll('.widget[data-type="randomizer"]').forEach((el, idx) => {
-                const ta = el.querySelector('.randomizer-names');
-                if (ta) randNames[idx] = ta.value;
-            });
-            screens[currentScreenId].randNames = randNames;
-        }
-        localStorage.setItem('cts-screens', JSON.stringify(screens));
-        localStorage.setItem('cts-currentScreen', currentScreenId);
-    }
-
-    function loadScreens() {
-        try {
-            const data = JSON.parse(localStorage.getItem('cts-screens'));
-            const cur = localStorage.getItem('cts-currentScreen');
-            if (data && Object.keys(data).length > 0) {
-                screens = data;
-                currentScreenId = cur && screens[cur] ? cur : Object.keys(screens)[0];
-            } else {
-                initDefaultScreen();
-            }
-        } catch {
-            initDefaultScreen();
-        }
-    }
-
-    function initDefaultScreen() {
-        const id = generateId();
-        screens = {};
-        screens[id] = { name: 'メイン', widgets: [], bg: 'gradient1' };
-        currentScreenId = id;
-    }
-
-    // 🌟 ウィジェットをJSON状態から復元 🌟
-    function restoreWidgets(screenData) {
-        const widgetsList = screenData.widgets || [];
-        widgetsList.forEach((ws, idx) => {
-            const factory = widgetFactories[ws.type];
-            if (!factory) return;
-
-            // ウィジェット作成のオプション
-            const opts = {
-                x: ws.x, y: ws.y,
-                width: ws.width, height: ws.height,
-                bgState: ws.bgState
-            };
-
-            // 画像ウィジェットはスキップ（dataURLがないため復元不可）
-            if (ws.type === 'image') return;
-
-            try {
-                factory(opts);
-            } catch (e) {
-                console.warn('Widget restore failed:', ws.type, e);
-            }
-        });
-
-        // テキスト内容を復元
-        if (screenData.textContents) {
-            setTimeout(() => {
-                document.querySelectorAll('.widget[data-type="text"]').forEach((el, idx) => {
-                    const editor = el.querySelector('.text-editor');
-                    if (editor && screenData.textContents[idx]) {
-                        editor.innerHTML = screenData.textContents[idx];
-                    }
-                });
-            }, 100);
-        }
-
-        // ランダマイザーの名前を復元
-        if (screenData.randNames) {
-            setTimeout(() => {
-                document.querySelectorAll('.widget[data-type="randomizer"]').forEach((el, idx) => {
-                    const ta = el.querySelector('.randomizer-names');
-                    if (ta && screenData.randNames[idx]) {
-                        ta.value = screenData.randNames[idx];
-                    }
-                });
-            }, 100);
-        }
-    }
-
-    // ============================
-    // 画面切替
-    // ============================
-    const tabsInner = document.getElementById('screenTabsInner');
-    const addScreenBtn = document.getElementById('addScreenBtn');
-    const renameModal = document.getElementById('renameModal');
-    const renameInput = document.getElementById('renameInput');
-    const renameOkBtn = document.getElementById('renameOkBtn');
-    const renameCancelBtn = document.getElementById('renameCancelBtn');
-    renameModal.querySelector('.modal-overlay').addEventListener('click', () => renameModal.classList.add('hidden'));
-
-    let screens = {};
-    let currentScreenId = null;
-    let renameTargetId = null;
-
-    function generateId() { return 'scr-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4); }
-
-    function renderTabs() {
-        tabsInner.innerHTML = '';
-        Object.keys(screens).forEach(sid => {
-            const s = screens[sid];
-            const tab = document.createElement('button');
-            tab.className = 'screen-tab' + (sid === currentScreenId ? ' active' : '');
-            tab.dataset.sid = sid;
-            tab.innerHTML = `<span>${s.name}</span>`;
-
-            if (Object.keys(screens).length > 1) {
-                const closeSpan = document.createElement('span');
-                closeSpan.className = 'screen-tab-close';
-                closeSpan.textContent = '✕';
-                closeSpan.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    deleteScreen(sid);
-                });
-                tab.appendChild(closeSpan);
-            }
-
-            tab.addEventListener('click', () => switchScreen(sid));
-            tab.addEventListener('dblclick', (e) => {
-                e.stopPropagation();
-                renameTargetId = sid;
-                renameInput.value = s.name;
-                renameModal.classList.remove('hidden');
-                renameInput.focus();
-            });
-
-            tabsInner.appendChild(tab);
-        });
-    }
-
-    function switchScreen(sid) {
-        if (sid === currentScreenId) return;
-        // 現在の画面の状態を保存
-        saveScreens();
-        WidgetManager.clearAll();
-        document.getElementById('canvas').innerHTML = '';
-
-        currentScreenId = sid;
-
-        // ウィジェットを復元
-        restoreWidgets(screens[sid] || {});
-
-        if (screens[sid].bg) applyBg(screens[sid].bg);
-
-        localStorage.setItem('cts-currentScreen', currentScreenId);
-        renderTabs();
-    }
-
-    function addScreen() {
-        saveScreens();
-
-        const id = generateId();
-        screens[id] = { name: '画面' + (Object.keys(screens).length + 1), widgets: [], bg: screens[currentScreenId].bg || 'gradient1' };
-
-        WidgetManager.clearAll();
-        document.getElementById('canvas').innerHTML = '';
-        currentScreenId = id;
-
-        saveScreens();
-        renderTabs();
-    }
-
-    function deleteScreen(sid) {
-        if (Object.keys(screens).length <= 1) return;
-        delete screens[sid];
-        if (currentScreenId === sid) {
-            currentScreenId = Object.keys(screens)[0];
-            WidgetManager.clearAll();
-            document.getElementById('canvas').innerHTML = '';
-            restoreWidgets(screens[currentScreenId] || {});
-            if (screens[currentScreenId].bg) applyBg(screens[currentScreenId].bg);
-        }
-        saveScreens();
-        renderTabs();
-    }
-
-    renameOkBtn.addEventListener('click', () => {
-        if (renameTargetId && renameInput.value.trim()) {
-            screens[renameTargetId].name = renameInput.value.trim();
-            saveScreens();
-            renderTabs();
-        }
-        renameModal.classList.add('hidden');
-    });
-
-    renameCancelBtn.addEventListener('click', () => renameModal.classList.add('hidden'));
-
-    renameInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') renameOkBtn.click();
-    });
-
-    addScreenBtn.addEventListener('click', addScreen);
-
-    // ============================
-    // 🌟 初期化：保存済み状態を復元 🌟
-    // ============================
-    loadScreens();
-    renderTabs();
-
-    // 現在の画面のウィジェットを復元
-    const currentScreen = screens[currentScreenId];
-    if (currentScreen) {
-        if (currentScreen.bg) applyBg(currentScreen.bg);
-
-        // ウィジェット配列が存在する場合のみ復元
-        if (currentScreen.widgets && currentScreen.widgets.length > 0) {
-            restoreWidgets(currentScreen);
-        }
-        // 旧式のHTMLデータがある場合はスキップ（JSON方式で上書きされる）
-    }
-
-    // ページ離脱時にも保存
-    window.addEventListener('beforeunload', () => {
-        saveScreens();
-    });
+document.addEventListener('DOMContentLoaded',()=>{
+  const C=ClassBoardCore,$=id=>document.getElementById(id),factories={clock:createClockWidget,timer:createTimerWidget,vtimer:createVisualTimerWidget,stopwatch:createStopwatchWidget,calendar:createCalendarWidget,text:createTextWidget,randomizer:createRandomizerWidget,image:createImageWidget,sound:createSoundWidget,activity:createActivityWidget,qr:createQRWidget};
+  let storage;try{storage=localStorage;}catch{storage=null;}
+  const loaded=C.load(storage);let state=loaded.state,hydrating=false,presenting=false,saveTimer,toastTimer,history=[],future=[],dialogReturn=null,wakeLock=null,remoteConflict=false,protectDamaged=loaded.source==='damaged';
+  const current=()=>state.screens.find(s=>s.id===state.current);
+  const inspector=createCardInspector({onLayout:()=>requestAnimationFrame(fit),snapEnabled:()=>current().snap!==false,onSnapChange:value=>{checkpoint();current().snap=value;WidgetManager.setSnap(value);changed();}});
+  function capture(){if(!hydrating)current().widgets=WidgetManager.getState();return state;}
+  function toast(message){clearTimeout(toastTimer);$('toast').textContent=message;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,4500);}
+  function announce(message){$('announcer').textContent='';setTimeout(()=>$('announcer').textContent=message,20);toast(message);}
+  function saveStatus(message,error=false){$('saveStatus').textContent=message;$('saveStatus').dataset.state=error?'error':'saved';$('connectionStatus').textContent=error?message:(navigator.onLine?'この端末に保存済み':'オフライン・この端末に保存済み');$('connectionStatus').classList.toggle('save-error',error);}
+  function save(){clearTimeout(saveTimer);capture();if(protectDamaged)return;if(remoteConflict){saveStatus('別タブと競合・保存停止中',true);return;}const ok=C.save(storage,state);saveStatus(ok?'この端末に保存済み':'保存できません・ファイル保存を',!ok);}
+  function changed(){capture();if(remoteConflict)saveStatus('別タブと競合・保存停止中',true);else $('saveStatus').textContent='保存中…';clearTimeout(saveTimer);saveTimer=setTimeout(save,250);updateHistory();emptyState();}
+  function checkpoint(){if(hydrating)return;const priorHistory=history.slice(),priorFuture=future.slice(),priorProtection=protectDamaged;protectDamaged=false;capture();const snapshot=JSON.stringify(state);if(history.at(-1)!==snapshot){history.push(snapshot);if(history.length>25)history.shift();}future=[];updateHistory();return ()=>{history=priorHistory;future=priorFuture;protectDamaged=priorProtection;updateHistory();};}
+  function updateHistory(){$('undoBtn').disabled=!history.length;$('redoBtn').disabled=!future.length;}
+  function undo(redo=false){const from=redo?future:history,to=redo?history:future;if(!from.length)return;capture();to.push(JSON.stringify(state));state=C.normalize(JSON.parse(from.pop()));render();save();toast(redo?'やり直しました。':'元に戻しました。');}
+  function emptyState(){if(WidgetManager.getState().length){$('canvas').querySelector('.board-empty')?.remove();return;}if($('canvas').querySelector('.board-empty'))return;const el=document.createElement('div');el.className='board-empty';el.innerHTML='<strong>この時間のボードをつくろう。</strong><p>左のツールを追加するか、テンプレートからはじめられます。</p><button class="button primary">テンプレートを選ぶ</button>';el.querySelector('button').onclick=showTemplates;$('canvas').append(el);}
+  function fit(){const box=$('canvasViewport');if(matchMedia('(max-width:760px)').matches&&!presenting){$('canvas').style.transform='none';return;}const scale=Math.min(box.clientWidth/C.WIDTH,box.clientHeight/C.HEIGHT);$('canvas').style.transform=`translate(${(box.clientWidth-C.WIDTH*scale)/2}px,${(box.clientHeight-C.HEIGHT*scale)/2}px) scale(${scale})`;}
+  function renderTabs(){$('screenTabsInner').replaceChildren(...state.screens.map(s=>{const b=document.createElement('button');b.className='screen-tab'+(s.id===state.current?' active':'');b.textContent=s.name;b.setAttribute('aria-current',String(s.id===state.current));b.onclick=()=>switchScreen(s.id);return b;}));$('boardName').textContent=current().name;$('presentScreenName').textContent=current().name;$('prevScreenBtn').disabled=state.screens[0].id===state.current;$('nextScreenBtn').disabled=state.screens.at(-1).id===state.current;}
+  function applyBg(){const key=current().bg,custom=current().bgColor;$('canvas').style.background=C.BACKGROUNDS[key];if(custom)$('canvas').style.background=custom;if(key==='paper'&&!custom&&!presenting){$('canvas').style.backgroundImage='radial-gradient(#d4d9e7 .8px,transparent .8px)';$('canvas').style.backgroundSize='20px 20px';}let dark=key.startsWith('gradient')||['night','board','solid1'].includes(key);if(custom){const rgb=custom.slice(1).match(/../g).map(x=>parseInt(x,16));dark=rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722<140;}$('canvas').style.setProperty('--board-ink',dark?'#fff':'#252b43');}
+  function syncReadingButton(){const easy=current().reading==='easy';$('readingToggleBtn').setAttribute('aria-label',easy?'すべての画面の表示文字を漢字に切り替える':'すべての画面の表示文字をひらがな中心に切り替える');$('readingToggleBtn').querySelector('.reading-current').textContent=easy?'あ':'漢';$('readingToggleBtn').querySelector('.reading-next').textContent=easy?'漢':'あ';}
+  $('readingToggleBtn').onclick=()=>{checkpoint();const reading=current().reading==='easy'?'standard':'easy';state.screens.forEach(s=>s.reading=reading);render();save();};
+  function render(){inspector.close(false,false);WidgetManager.setSnap(current().snap!==false);document.body.dataset.reading=current().reading||'standard';syncReadingButton();hydrating=true;WidgetManager.clearAll();$('canvas').replaceChildren();for(const w of current().widgets){if(['timer','vtimer'].includes(w.type)&&w.data.status==='running'&&C.remaining(w.data)<=0)w.data={...w.data,status:'done',remaining:0,endAt:null};try{factories[w.type]?.({...w});}catch(error){console.error('Card restore failed',w.type,error);toast('一部のカードを開けませんでした。保存ファイルを確認してください。');}}hydrating=false;applyBg();renderTabs();syncPresentation();emptyState();updateHistory();requestAnimationFrame(fit);}
+  function switchScreen(id){if(id===state.current)return;capture();state.current=id;render();save();}
+  function addScreen(screen){if(presenting)return;if(state.screens.length>=30){toast('画面は30枚までです。不要な画面を整理してください。');return;}checkpoint();capture();screen.reading=current().reading;state.screens.push(screen);state.current=screen.id;render();save();toast('新しい画面を追加しました。');}
+  function openDialog(title,html){inspector.close(false);dialogReturn=document.activeElement;$('appDialog').dataset.kind='default';$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;$('appDialog').showModal();}
+  function closeDialog(){$('appDialog').close();if(dialogReturn?.isConnected)dialogReturn.focus();}
+  function confirmAction(message,label,action){openDialog('画面の操作','<p id="confirmText"></p><div class="dialog-actions"><button class="button cancel">キャンセル</button><button class="button danger confirm"></button></div>');$('confirmText').textContent=message;$('dialogBody').querySelector('.confirm').textContent=label;$('dialogBody').querySelector('.cancel').onclick=closeDialog;$('dialogBody').querySelector('.confirm').onclick=()=>{closeDialog();checkpoint();action();render();save();};}
+  function showTemplates(){openDialog('テンプレートからはじめる','<p class="dialog-note">今の画面はそのままに、新しい画面として追加します。</p><div class="template-grid">'+C.templates.map(t=>`<button class="template-card" data-template="${t.id}"><span class="template-mark" aria-hidden="true">${t.mark}</span><strong>${t.name}</strong><p>${t.description}</p></button>`).join('')+'</div>');$('dialogBody').querySelectorAll('[data-template]').forEach(b=>b.onclick=()=>{closeDialog();addScreen(C.template(b.dataset.template));});}
+  function rename(){openDialog('画面の名前を変える','<form id="nameForm"><label class="dialog-field">画面の名前<input id="screenName" class="input" maxlength="40" required autocomplete="off"></label><div class="dialog-actions"><button class="button" type="button" id="nameCancel">キャンセル</button><button class="button primary">変更する</button></div></form>');$('screenName').value=current().name;$('screenName').select();$('nameCancel').onclick=closeDialog;$('nameForm').onsubmit=e=>{e.preventDefault();const value=$('screenName').value.trim();if(!value)return;checkpoint();current().name=value;renderTabs();save();closeDialog();};}
+  function syncPresentation(){document.body.classList.toggle('presenting',presenting);$('exitPresentBtn').hidden=!presenting;$('presentationNav').hidden=!presenting||state.screens.length<2;document.querySelectorAll('.text-editor').forEach(el=>{el.contentEditable=String(!presenting);});document.querySelectorAll('.note-title').forEach(el=>el.hidden=presenting);document.querySelectorAll('.note-title-display').forEach(el=>el.hidden=!presenting);document.querySelectorAll('.widget-header,.widget-resize').forEach(el=>el.tabIndex=presenting?-1:0);document.querySelectorAll('.widget').forEach(el=>el.dispatchEvent(new CustomEvent('widget-resize')));applyBg();requestAnimationFrame(fit);}
+  async function present(value){inspector.close(false);presenting=value;WidgetManager.deselectAll();if(value)save();syncPresentation();if(value){$('exitPresentBtn').focus();try{wakeLock=await navigator.wakeLock?.request('screen');}catch{}}else{wakeLock?.release();wakeLock=null;$('presentBtn').focus();}}
+  function exportData(){capture();const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='授業スクリーン_'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('すべての画面をファイルに保存しました。');}
+  function storageDialog(){openDialog('保存・読み込み','<p>授業の内容は、この端末のブラウザに自動保存されます。</p><p class="dialog-note">別の端末で使うときや、大切な授業の準備にはファイル保存を。画像や設定もまとめて保存できます。</p><div class="storage-options"><button class="button primary" id="exportBtn">ファイルに保存</button><button class="button" id="importBtn">ファイルを読み込む</button></div><p class="dialog-note">読み込みでは「追加」か「すべて復元」を選べます。保存ファイルには、入力したテキストや画像も含まれます。</p>');$('exportBtn').onclick=exportData;$('importBtn').onclick=()=>$('importFile').click();}
+  $('importFile').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{if(file.size>18000000)throw Error('ファイルが大きすぎます（18MBまで）。');const raw=JSON.parse(await file.text());const incoming=C.normalize(raw);for(const s of raw.screens){if(!Array.isArray(s.widgets)||s.widgets.length>40||s.widgets.some(w=>!C.TYPES.includes(w.type)||(w.type==='text'&&String(w.data?.html||'').length>100000)||(w.type==='image'&&w.data?.src&&!C.data('image',w.data).src)))throw Error('一部のカードに対応していない形式があります。');}
+    closeDialog();openDialog('授業ファイルを読み込む','<p id="importSummary"></p><p class="dialog-note">「すべて復元」は現在の画面一式を置き換えます。元に戻すこともできます。タイマーは設定時間の停止状態になります。</p><div class="dialog-actions"><button class="button" id="importCancel">キャンセル</button><button class="button" id="importReplace">すべて復元</button><button class="button primary" id="importAppend">画面を追加</button></div>');$('importSummary').textContent=incoming.screens.length+'枚の画面を読み込めます。';$('importAppend').disabled=state.screens.length+incoming.screens.length>30;$('importCancel').onclick=closeDialog;
+    const apply=replace=>{checkpoint();capture();const added=incoming.screens.map(s=>{const n=C.duplicate(s);n.name=s.name;return n;});state.screens=replace?added:[...state.screens,...added];state.current=added[0].id;closeDialog();render();save();toast(added.length+'枚の画面を読み込みました。');};$('importReplace').onclick=()=>apply(true);$('importAppend').onclick=()=>apply(false);
+  }catch(error){toast(error instanceof SyntaxError?'JSONファイルを読み取れませんでした。':error.message);}});
+  WidgetManager.setOnBeforeChange(checkpoint);WidgetManager.setOnChange(changed);
+  document.querySelectorAll('[data-widget]').forEach(b=>b.addEventListener('click',()=>{if(presenting)return;if(WidgetManager.getState().length>=40){toast('ツールは1画面40個までです。');return;}checkpoint();factories[b.dataset.widget]();WidgetManager.deselectAll();changed();}));
+  $('presentBtn').onclick=()=>present(true);$('exitPresentBtn').onclick=()=>present(false);$('templateBtn').onclick=showTemplates;$('addScreenBtn').onclick=()=>addScreen(C.template('blank'));$('duplicateBtn').onclick=()=>{capture();addScreen(C.duplicate(current()));};$('renameScreenBtn').onclick=rename;$('undoBtn').onclick=()=>undo();$('redoBtn').onclick=()=>undo(true);$('storageBtn').onclick=storageDialog;$('dialogClose').onclick=closeDialog;$('appDialog').addEventListener('click',e=>{if(e.target===$('appDialog')){const r=$('appDialog').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog();}});
+  $('moreBtn').onclick=()=>{openDialog('この画面の操作','<div class="dialog-actions"><button id="clearScreen" class="button danger">ツールをすべて消す</button><button id="deleteScreen" class="button danger">画面を削除する</button></div><p class="dialog-note">操作後も「元に戻す」で戻せます。</p>');$('deleteScreen').disabled=state.screens.length<2;$('clearScreen').onclick=()=>{closeDialog();confirmAction('この画面のツールをすべて消しますか？','ツールを消す',()=>{current().widgets=[];});};$('deleteScreen').onclick=()=>{closeDialog();confirmAction('この画面を削除しますか？','画面を削除',()=>{state.screens=state.screens.filter(s=>s.id!==state.current);state.current=state.screens[0].id;});};};
+  $('helpBtn').onclick=()=>openDialog('授業での使い方','<ol class="help-steps"><li><strong>めあてと時間を決める</strong><p>文字はカードに直接入力。タイマーは1・3・5・10・15分から選べます。</p></li><li><strong>好きな位置に置く</strong><p>画像はコピーしてCtrl+V（Macは⌘V）で貼り付け。URLを貼り付けるとQRコードになります。左のQRコードから入力することもできます。</p><p>カード上部の見出しをドラッグして移動。右下のつまみで大きさを変えます。見出しを選んで矢印キーでも移動できます。近づけると端や中心がそろい、Altを押すと自由に動かせます。</p></li><li><strong>「授業表示」で提示する</strong><p>編集道具を隠して授業に集中。タイマー・抽選・効果音・チェックはそのまま使えます。Escで戻れます。</p></li><li><strong>明日の授業も、すぐに</strong><p>画面は自動保存。複製やテンプレートで次の授業を用意できます。</p></li></ol><div class="help-privacy"><strong>無料・登録不要・広告なし</strong><p>テキストや画像を外部に送信しません。内容はこの端末・このブラウザに保存されます。サイトデータを消すと内容も消えるため、大切な授業はファイル保存してください。</p><p>児童生徒の氏名など、授業提示に必要のない個人情報は入力しないでください。ランダム機能は番号や選択肢でも使えます。</p><p>一度読み込んだあと、オフラインでも利用できます。終了音には一度画面で操作が必要です。端末がスリープしている間の音は保証されません。</p></div>');
+  $('bgSettingsBtn').onclick=()=>{openDialog('ボードの背景','<p class="dialog-note">教室の明るさや、見やすさに合わせて選べます。</p><div class="background-grid"></div>');const names={paper:'ホワイト',board:'黒板',night:'ナイト',sky:'そら',warm:'クリーム'};const grid=$('dialogBody').querySelector('.background-grid');for(const [key,value] of Object.entries(C.BACKGROUNDS)){const b=document.createElement('button');b.className='background-choice';b.style.setProperty('--swatch',value);b.setAttribute('aria-pressed',String(current().bg===key));b.textContent=names[key]||({'gradient1':'すみれ','gradient2':'深い青','gradient3':'群青','gradient4':'森','gradient5':'チャコール'}[key])||key.replace('pastel','パステル ').replace('solid','単色 ');b.onclick=()=>{checkpoint();current().bg=key;applyBg();save();grid.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));};grid.append(b);}};
+  $('fullscreenBtn').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{toast('全画面表示に対応していません。ブラウザの全画面操作をお使いください。');}};
+  function adjacent(delta){const i=state.screens.findIndex(s=>s.id===state.current);if(state.screens[i+delta])switchScreen(state.screens[i+delta].id);}$('prevScreenBtn').onclick=()=>adjacent(-1);$('nextScreenBtn').onclick=()=>adjacent(1);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&presenting&&!$('appDialog').open){e.preventDefault();present(false);return;}const editing=e.target.closest('input,textarea,select,[contenteditable="true"]');if(editing||$('appDialog').open)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!presenting){e.preventDefault();undo(e.shiftKey);}if(presenting&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();adjacent(e.key==='ArrowRight'?1:-1);}});
+  window.addEventListener('resize',fit);new ResizeObserver(fit).observe($('canvasViewport'));window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else if(presenting)navigator.wakeLock?.request('screen').then(lock=>wakeLock=lock).catch(()=>{});});
+  window.addEventListener('storage',e=>{if(e.key!==C.KEY)return;remoteConflict=true;saveStatus('別タブと競合・保存停止中',true);toast('別のタブで変更されています。このタブの自動保存を止めました。必要ならファイルに保存してください。');});
+  function configureCard(id){if(!presenting)inspector.open(id);}
+  function imagePasteContext(){if(presenting)return null;if(WidgetManager.getState().length>=40){toast('ツールは1画面40個までです。');return null;}return current().id;}
+  window.ClassBoard={toast,announce,save,exportData,configureCard,imagePasteContext,addImage:(data,context=current().id)=>{if(presenting||context!==current().id){toast('画面が変わりました。貼り付けたい画面でもう一度Ctrl+Vを押してください。');return false;}if(!imagePasteContext())return false;const d=C.data('image',typeof data==='string'?{src:data}:data);if(!d.src)return false;checkpoint();createImageWidget({data:d});WidgetManager.deselectAll();$('canvas').focus({preventScroll:true});changed();return true;}};
+  window.ClassBoard.addQR=(url,context=current().id)=>{if(presenting||context!==current().id||!C.webURL(url))return false;if(WidgetManager.getState().length>=40){toast('ツールは1画面40個までです。');return false;}checkpoint();createQRWidget({data:{url}});WidgetManager.deselectAll();$('canvas').focus({preventScroll:true});changed();return true;};
+  $('addQRBtn').onclick=()=>{if(presenting)return;if(WidgetManager.getState().length>=40){toast('ツールは1画面40個までです。');return;}openDialog('QRコードを追加','<div id="newQRForm"></div>');const form=createClassQRForm('',url=>{if(WidgetManager.getState().length>=40){toast('ツールは1画面40個までです。');return;}checkpoint();createQRWidget({data:{url}});const id=WidgetManager.getState().at(-1).id;closeDialog();WidgetManager.deselectAll();changed();});$('newQRForm').append(form);form.querySelector('.qr-url').focus();};
+  $('appDialog').addEventListener('close',()=>{if(dialogReturn?.isConnected)dialogReturn.focus();});
+  [['undoBtn','undo'],['redoBtn','redo'],['moreBtn','more'],['dialogClose','close'],['prevScreenBtn','chevronLeft'],['nextScreenBtn','chevronRight'],['templateBtn','template','テンプレート'],['duplicateBtn','copy','複製'],['storageBtn','save','保存・読込'],['presentBtn','play','授業表示'],['fullscreenBtn','fullscreen','全画面']].forEach(([id,icon,label])=>setClassControl($(id),icon,label));
+  const screenToolbar=document.querySelector('.screen-toolbar');screenToolbar.insertBefore(document.querySelector('.board-actions'),$('templateBtn'));document.querySelector('.board-toolbar').hidden=true;document.querySelector('.header-status').classList.add('sr-only');$('boardHint').hidden=true;document.querySelector('.rail-label').hidden=true;$('duplicateBtn').hidden=true;$('renameScreenBtn').hidden=true;
+  $('moreBtn').onclick=()=>{openDialog('画面の設定','<div class="screen-menu"><button class="menu-item" id="menuRename">名前を変える</button><button class="menu-item" id="menuDuplicate">この画面を複製</button><div class="menu-rule"></div><button class="menu-item danger" id="menuClear">ツールをすべて消す</button><button class="menu-item danger" id="menuDelete">この画面を削除</button></div>');$('appDialog').dataset.kind='menu';$('menuDelete').disabled=state.screens.length<2;$('menuRename').onclick=()=>{closeDialog();rename();};$('menuDuplicate').onclick=()=>{closeDialog();capture();addScreen(C.duplicate(current()));};$('menuClear').onclick=()=>{closeDialog();confirmAction('この画面のツールをすべて消しますか？','消す',()=>{current().widgets=[];});};$('menuDelete').onclick=()=>{closeDialog();confirmAction('この画面を削除しますか？','削除する',()=>{state.screens=state.screens.filter(s=>s.id!==state.current);state.current=state.screens[0].id;});};};
+  $('bgSettingsBtn').querySelector('svg').replaceWith(createClassIcon('background'));
+  $('bgSettingsBtn').onclick=()=>{openDialog('ボードの背景','<div class="background-grid" id="mainBackgrounds"></div><label class="background-custom">好きな色を選ぶ <input type="color" id="customBoardColor" aria-label="ボードの好きな色"></label><details class="position-details"><summary>ほかの背景</summary><div class="background-grid" id="otherBackgrounds"></div></details>');const names={paper:'ホワイト',board:'黒板',night:'ナイト',sky:'そら',warm:'クリーム'};for(const [key,value] of Object.entries(C.BACKGROUNDS)){const b=document.createElement('button');b.className='background-choice';b.style.setProperty('--swatch',value);b.setAttribute('aria-pressed',String(!current().bgColor&&current().bg===key));b.textContent=names[key]||key.replace('gradient','グラデーション ').replace('pastel','パステル ').replace('solid','単色 ');b.onclick=()=>{checkpoint();current().bg=key;current().bgColor=null;applyBg();save();$('dialogBody').querySelectorAll('.background-choice').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));};(names[key]?$('mainBackgrounds'):$('otherBackgrounds')).append(b);}$('customBoardColor').value=current().bgColor||'#f8f9fd';$('customBoardColor').oninput=e=>{checkpoint();current().bgColor=e.target.value;applyBg();save();$('dialogBody').querySelectorAll('.background-choice').forEach(x=>x.setAttribute('aria-pressed','false'));};};
+  if('serviceWorker' in navigator&&!['127.0.0.1','localhost'].includes(window.location?.hostname)){window.addEventListener('load',()=>{navigator.serviceWorker.register('./service-worker.js').then(reg=>{reg.addEventListener('updatefound',()=>{const worker=reg.installing;worker?.addEventListener('statechange',()=>{if(worker.state==='installed'){if(navigator.serviceWorker.controller)toast('新しい版があります。授業後にこのサイトのタブをすべて閉じて開き直すと更新されます。');else toast('オフラインでも使う準備ができました。');}});});}).catch(()=>{});});}
+  setInterval(()=>{let complete=false;for(const s of state.screens){if(s.id===state.current)continue;for(const w of s.widgets){if(['timer','vtimer'].includes(w.type)&&w.data.status==='running'&&C.remaining(w.data)<=0){w.data={...w.data,status:'done',remaining:0,endAt:null};if(w.data.sound)playChimeAlarm(null);announce(s.name+'のタイマーが終了しました。');complete=true;}}}if(complete)save();},250);
+  render();if(loaded.source==='backup')toast('予備データから復元しました。');if(loaded.source==='legacy')toast('以前の画面を引き継ぎました。旧版で保存されていなかった設定は初期値です。');if(loaded.source==='damaged'){saveStatus('保存データを開けません・ファイルから復元を',true);toast('保存データを開けませんでした。元のデータは保護しています。ファイルがあれば復元してください。');}else save();
 });
